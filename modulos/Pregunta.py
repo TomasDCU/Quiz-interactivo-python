@@ -50,6 +50,7 @@ class Pregunta():
 
                     print(f"--- Pregunta {i} ---")
                     print(f"Categoría: {categoriaes}")
+                    print(f"Dificultad: {dificultades}")
                     print(f"Pregunta: {preguntaes}")
                     print(f"✅ Respuesta Correcta: {resp_corr}\n")
                     print(f"❌ Incorrectas: {resp_erro1}\n")
