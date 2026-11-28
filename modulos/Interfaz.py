@@ -1,4 +1,5 @@
 from __future__ import annotations
+from collections import deque
 import html
 import queue
 import random
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from time import monotonic
 import customtkinter as ctk
 from modulos.Jugador import Jugador
+from modulos.Historial import guardar_partida
 from modulos.Pregunta import Pregunta as BancoPreguntasAPI
 
 CATEGORIAS: dict[str, int] = {
@@ -40,7 +42,15 @@ CATEGORIAS: dict[str, int] = {
 DIFICULTADES = {"Fácil": "easy", "Media": "medium", "Difícil": "hard"}
 OPCION_ALEATORIA = "Al azar"
 CANTIDAD_PREGUNTAS = 10
+# Dejamos hasta cuatro preguntas listas para que no tengas que esperar entre una y otra
+PREGUNTAS_PARA_PRECARGAR = CANTIDAD_PREGUNTAS-3
 INTERVALO_TRIVIA_SEGUNDOS = 5.0 #Se setea la espera maxima del request
+
+#Se agrega por error en texto mostrado en algunas preguntas
+def _limpiar_texto(texto: str) -> str:
+    texto = html.unescape(texto)
+    texto = re.sub(r"<[^>]*>", "", texto)
+    return texto.strip().rstrip(".")
 
 #Se usa dataclass para crear una clase en forma rapida, evitando escribir métodos __init__ y __repr__ manualmente
 #El frozen es para hacer la dataclass inmutable, evitando que sus atributos sean modificados después de la creación
@@ -78,7 +88,8 @@ class InterfazQuiz(ctk.CTk):
         self._partida_id = 0
         self._jugador: Jugador | None = None
         self._pregunta_actual: PreguntaVista | None = None
-        self._pregunta_siguiente: PreguntaVista | None = None
+        # Acá guardamos las próximas preguntas que ya están cargadas
+        self._preguntas_pendientes: deque[PreguntaVista] = deque()
         self._categoria_aleatoria = False
         self._dificultad_aleatoria = False
         self._ultima_categoria_aleatoria: str | None = None
@@ -92,6 +103,7 @@ class InterfazQuiz(ctk.CTk):
         self._botones_opciones: list[ctk.CTkButton] = []
         self._temporizador_id: str | None = None
         self._limite_respuesta: float | None = None
+        self._partida_guardada = False
 
         self._crear_interfaz()
         self.protocol("WM_DELETE_WINDOW", self._cerrar)
@@ -305,6 +317,7 @@ class InterfazQuiz(ctk.CTk):
         self._partida_id += 1
         self._cancelacion = threading.Event()
         self._jugador = Jugador(nombre)
+        self._partida_guardada = False
         self._categoria_id = categoria_id
         self._dificultad = dificultad
         self._categoria_aleatoria = categoria_aleatoria
@@ -314,7 +327,7 @@ class InterfazQuiz(ctk.CTk):
         self._preguntas_obtenidas = 0
         self._preguntas_completadas = 0
         self._pregunta_actual = None
-        self._pregunta_siguiente = None
+        self._preguntas_pendientes.clear()
         self._pregunta_respondida = False
         self._error_siguiente = None
         self._opciones = []
@@ -337,7 +350,11 @@ class InterfazQuiz(ctk.CTk):
         self._cargando = False
 
     def _solicitar_pregunta(self) -> None:
-        if self._cargando or self._preguntas_obtenidas >= CANTIDAD_PREGUNTAS:
+        if (
+            self._cargando
+            or self._preguntas_obtenidas >= CANTIDAD_PREGUNTAS
+            or len(self._preguntas_pendientes) >= PREGUNTAS_PARA_PRECARGAR
+        ):
             return
         self._cargando = True
         partida_id = self._partida_id
@@ -408,14 +425,14 @@ class InterfazQuiz(ctk.CTk):
             random.shuffle(opciones)
             pregunta = PreguntaVista(
                 numero=numero,
-                categoria=str(categoria).rstrip("."),
+                categoria=_limpiar_texto(str(categoria)),
                 dificultad=next(
                     (nombre for nombre, valor in DIFICULTADES.items() if valor == dificultad),
                     dificultad,
                 ),
-                enunciado=str(enunciado).rstrip("."),
-                correcta=str(correcta).rstrip("."),
-                opciones=tuple(opcion.rstrip(".") for opcion in opciones),
+                enunciado=_limpiar_texto(str(enunciado)),
+                correcta=_limpiar_texto(str(correcta)),
+                opciones=tuple(_limpiar_texto(opcion) for opcion in opciones),
             )
             self._cola.put(ResultadoCarga(partida_id=partida_id, numero=numero, pregunta=pregunta))
         except Exception as error:
@@ -446,15 +463,6 @@ class InterfazQuiz(ctk.CTk):
                         f"No pudimos cargar la pregunta {resultado.numero}\n{resultado.error}"
                     )
                     self.boton_inicio.configure(state="normal", text="Volver a intentar")
-                elif self._pregunta_respondida:
-                    self.mensaje_var.set(
-                        f"No pudimos cargar la próxima pregunta, podés volver a intentar\n{resultado.error}"
-                    )
-                    self.boton_siguiente.configure(state="normal", text="Volver a buscar")
-                else:
-                    self.mensaje_var.set(
-                        f"No pudimos dejar lista la próxima pregunta, respondé esta y después volvemos a intentar\n{resultado.error}"
-                    )
                 self._actualizar_estado_carga()
                 continue
 
@@ -466,16 +474,10 @@ class InterfazQuiz(ctk.CTk):
                 self._pregunta_actual = resultado.pregunta
                 self._mostrar_pantalla_juego()
                 self._mostrar_pregunta()
-                self._solicitar_pregunta()
             else:
-                self._pregunta_siguiente = resultado.pregunta
-                self._actualizar_estado_carga()
-                if self._pregunta_respondida:
-                    self.boton_siguiente.configure(
-                        state="normal",
-                        text="Ver resultado" if self._preguntas_completadas >= CANTIDAD_PREGUNTAS else "Próxima pregunta",
-                    )
-                    self.mensaje_var.set("Ya está lista la próxima pregunta")
+                self._preguntas_pendientes.append(resultado.pregunta)
+            self._actualizar_estado_carga()
+            self._solicitar_pregunta()
 
         self.after(100, self._procesar_cola)
 
@@ -615,7 +617,7 @@ class InterfazQuiz(ctk.CTk):
             return
         if self._preguntas_completadas >= CANTIDAD_PREGUNTAS:
             self.boton_siguiente.configure(state="normal", text="Ver resultado")
-        elif self._pregunta_siguiente is not None:
+        elif self._preguntas_pendientes:
             self.boton_siguiente.configure(state="normal", text="Próxima pregunta")
         elif self._error_siguiente:
             self.boton_siguiente.configure(state="normal", text="Volver a buscar")
@@ -657,22 +659,29 @@ class InterfazQuiz(ctk.CTk):
         if self._preguntas_completadas >= CANTIDAD_PREGUNTAS:
             self._mostrar_resultado()
             return
-        if self._pregunta_siguiente is None:
+        if not self._preguntas_pendientes:
             if self._error_siguiente:
                 self._solicitar_pregunta()
             return
 
-        self._pregunta_actual = self._pregunta_siguiente
-        self._pregunta_siguiente = None
+        self._pregunta_actual = self._preguntas_pendientes.popleft()
         self._error_siguiente = None
         self._mostrar_pregunta()
+        self._actualizar_estado_carga()
         self._solicitar_pregunta()
 
     def _actualizar_estado_carga(self) -> None:
         if self._error_siguiente:
-            texto = f"No pudimos cargar la próxima pregunta: {self._error_siguiente}"
+            texto = f"No pudimos cargar más preguntas: {self._error_siguiente}"
         elif self._cargando:
-            texto = "Estamos buscando la próxima pregunta"
+            if self._preguntas_pendientes:
+                cantidad = len(self._preguntas_pendientes)
+                texto = f"Estamos buscando más preguntas, ya hay {cantidad} cargadas"
+            else:
+                texto = "Estamos buscando la próxima pregunta"
+        elif self._preguntas_pendientes:
+            cantidad = len(self._preguntas_pendientes)
+            texto = f"Ya hay {cantidad} preguntas cargadas"
         else:
             texto = ""
         if self._pregunta_actual is None:
@@ -685,14 +694,24 @@ class InterfazQuiz(ctk.CTk):
                 self.boton_inicio.configure(state="disabled", text="Buscando pregunta")
         else:
             self.mensaje_var.set(texto)
+            self._actualizar_boton_siguiente()
 
     def _mostrar_resultado(self) -> None:
         self._cancelar_temporizador()
         self._cancelacion.set()
         self._mostrar_pantalla_inicio()
+        estado_guardado = ""
+        if not self._partida_guardada and self._jugador is not None:
+            self._partida_guardada = True
+            try:
+                guardar_partida(self._jugador)
+                estado_guardado = "\nLa partida se guardó en partidas.csv"
+            except Exception:
+                estado_guardado = "\nNo se pudo guardar la partida en el historial"
         self.estado_inicio_var.set(
             f"¡Terminaste la partida, {self._jugador.nombre}! "
             f"Sumaste {self._jugador.puntaje} puntos y acertaste {self._jugador.aciertos} preguntas"
+            f"{estado_guardado}"
         )
         self.boton_inicio.configure(text="Jugar de nuevo", state="normal")
         self.progreso_inicio.set(1)
