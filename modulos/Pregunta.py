@@ -4,32 +4,19 @@ from deep_translator import MyMemoryTranslator
 
 class Pregunta():
     def __init__(self,categoria):
-
-
         self.categoria = categoria
-
-
 
     def devolver_pregunta(self,cantidad,dificultad):
         lista_retorno = []
 
-
-       
-
-
-            
         # query  cantidad preguntas, multiple choice
         url = f"https://opentdb.com/api.php?amount={cantidad}&category={self.categoria}&difficulty={dificultad}&type=multiple"
-        
-
-        response = requests.get(url)
+        response = requests.get(url, timeout=10)
 
         # por si no conecta
         if response.status_code == 200:
-            data = response.json() # pasamso a json
+            data = response.json() # pasamos a json
 
-
-        
             if data["response_code"] == 0: #esto devuelve la api si ouede entregar lo pedido
             #0 :(Success) ,1:(No Results),2:(Invalid Parameter)
                 preguntas = data["results"]  # el diccionario principal es "results"
@@ -50,12 +37,10 @@ class Pregunta():
 
                     print(f"--- Pregunta {i} ---")
                     print(f"Categoría: {categoriaes}")
-                    print(f"Dificultad: {dificultades}")
+                    print(f"Dificultad: {dificultad}")
                     print(f"Pregunta: {preguntaes}")
-                    print(f"✅ Respuesta Correcta: {resp_corr}\n")
-                    print(f"❌ Incorrectas: {resp_erro1}\n")
-                    print(f"❌ Incorrectas: {resp_erro2}\n")
-                    print(f"❌ Incorrectas: {resp_erro3}\n")
+                    #print(f"Respuesta correcta: {resp_corr}")
+                    #print(f"Respuestas incorrectas: {resp_erro1}, {resp_erro2}, {resp_erro3}")
                     lista_retorno.append([categoriaes,preguntaes, resp_corr, resp_erro1, resp_erro2, resp_erro3])
             else:
                     print("La API no devolvió resultados válidos.")
@@ -63,5 +48,3 @@ class Pregunta():
             print(f"Error de conexión: {response.status_code}")
         
         return lista_retorno
-
-
