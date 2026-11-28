@@ -291,8 +291,8 @@ class InterfazQuiz(ctk.CTk):
             contenedor,
             text="Cerrar",
             height=38,
-            fg_color="#7f1d1d",
-            hover_color="#991b1b",
+            fg_color="#b81616",
+            hover_color="#dd1111",
             command=self._cerrar,
         )
         self.boton_cerrar.pack(anchor="e", padx=28, pady=(0, 14))
@@ -710,7 +710,7 @@ class InterfazQuiz(ctk.CTk):
                 estado_guardado = "\nNo se pudo guardar la partida en el historial"
         self.estado_inicio_var.set(
             f"¡Terminaste la partida, {self._jugador.nombre}! "
-            f"Sumaste {self._jugador.puntaje} puntos y acertaste {self._jugador.aciertos} preguntas"
+            f"Sumaste {self._jugador.puntaje} puntos y adivinaste {self._jugador.aciertos} preguntas"
             f"{estado_guardado}"
         )
         self.boton_inicio.configure(text="Jugar de nuevo", state="normal")
