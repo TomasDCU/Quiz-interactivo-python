@@ -75,11 +75,14 @@ class InterfazQuiz(ctk.CTk):
 
     def __init__(self) -> None:
         super().__init__()
-        self.title("Quiz interactivo python")
-        self.geometry("920x720")
-        self.minsize(760, 620)
+        self.title("Quiz Interactivo Python")
+        print(self.winfo_screenwidth())
+        print(self.winfo_screenheight())
+        ancho = self.winfo_screenwidth()-15
+        alto = self.winfo_screenheight()-65
+        self.geometry(f"{ancho}x{alto}+0+0")
         self.configure(fg_color="#0b1220")
-
+        
         self._cola: queue.Queue[ResultadoCarga] = queue.Queue()
         self._lock_consultas = threading.Lock()
         # _ultima_consulta_trivia es un flotante inicializado en None hasta que empieza el juego
@@ -731,6 +734,3 @@ class InterfazQuiz(ctk.CTk):
         self._cancelacion.set()
         self._cancelar_temporizador()
         self.destroy()
-
-if __name__ == "__main__":
-    InterfazQuiz().mainloop()
