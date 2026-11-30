@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import ClassVar # Indica que COMODINES pertenece a ClassVar y no es un campo de la clase Jugador
 
 TIEMPO_PREGUNTA = 30
+PUNTOS_MAXIMOS = 100
 
 @dataclass # El decorador genera el __init__
 class Jugador:
@@ -20,12 +21,25 @@ class Jugador:
         self.nombre = self.nombre.strip() or "Jugador" # Si el nombre del jugador es un espacio se asigna 'Jugador'
         if (not isinstance(self.tiempo, int) or isinstance(self.tiempo, bool) or self.tiempo <= 0):
             raise ValueError("El tiempo por pregunta debe ser un numero entero positivo")
+            
+    def registrar_acierto(self, puntos=PUNTOS_MAXIMOS, tiempo_respuesta=None):
+        if tiempo_respuesta is not None:
+            if puntos <= 0:
+                raise ValueError("Los puntos maximos deben ser mayores que cero")
+            if tiempo_respuesta < 0 :
+                raise ValueError("El tiempo de respuesta no puede ser negativo")
+            if tiempo_respuesta >= self.tiempo:
+                return 0  # no suma nada
 
-    def registrar_acierto(self, puntos: int):
+            tiempo_restante = self.tiempo - tiempo_respuesta
+            puntos = round(puntos * (tiempo_restante / self.tiempo))
+
         if puntos <= 0:
             raise ValueError("Los puntos por acierto deben ser mayores que cero")
+
         self.puntaje += puntos
         self.aciertos += 1
+        return puntos
 
     def tiene_comodin(self, nombre: str) -> bool: # Indica si el jugador todavía puede usar el comodin en esta partida
         if nombre not in self.COMODINES:

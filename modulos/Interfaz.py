@@ -573,8 +573,10 @@ class InterfazQuiz(ctk.CTk):
 
         correcta = self._opciones[indice] == self._pregunta_actual.correcta
         if correcta:
-            self._jugador.registrar_acierto(10)
-            mensaje = "¡Bien! Sumaste 10 puntos"
+            restante = max(0.0, self._limite_respuesta - monotonic())
+            tiempo_respuesta = self._jugador.tiempo - restante
+            puntos = self._jugador.registrar_acierto(tiempo_respuesta=tiempo_respuesta)
+            mensaje = f"¡Bien! Sumaste {puntos} puntos"
         else:
             mensaje = f"No era esa, la respuesta correcta era: {self._pregunta_actual.correcta}"
         self._completar_pregunta(
