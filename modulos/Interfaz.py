@@ -12,6 +12,8 @@ import customtkinter as ctk
 from modulos.Jugador import Jugador
 from modulos.Historial import guardar_partida
 from modulos.Pregunta import Pregunta as BancoPreguntasAPI
+from pathlib import Path
+import pandas as pd
 
 CATEGORIAS: dict[str, int] = {
     "Conocimientos generales": 9,
@@ -76,8 +78,8 @@ class InterfazQuiz(ctk.CTk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Quiz Interactivo Python")
-        print(self.winfo_screenwidth())
-        print(self.winfo_screenheight())
+        print(f'El ancho del monitor es de: {self.winfo_screenwidth()} pixeles')
+        print(f'El alto del monitor es de:  {self.winfo_screenheight()} pixeles')
         ancho = self.winfo_screenwidth()-15
         alto = self.winfo_screenheight()-65
         self.geometry(f"{ancho}x{alto}+0+0")
@@ -150,6 +152,12 @@ class InterfazQuiz(ctk.CTk):
             justify="left",
         ).pack(anchor="w", padx=30, pady=(0, 24))
 
+        self.pantalla_historial = ctk.CTkFrame(
+            contenedor,
+            corner_radius=18,
+            fg_color="#0b1220"
+        )
+
         formulario = ctk.CTkFrame(self.pantalla_inicio, fg_color="transparent")
         formulario.pack(fill="x", padx=30)
         ctk.CTkLabel(formulario, text="Nombre").grid(row=0, column=0, sticky="w", padx=(0, 16), pady=9)
@@ -203,6 +211,21 @@ class InterfazQuiz(ctk.CTk):
             command=self._comenzar,
         )
         self.boton_inicio.pack(anchor="w", padx=30, pady=(0, 30))
+
+        self.boton_historial = ctk.CTkButton(
+        self.pantalla_inicio,
+        text="Ver historial",
+        height=42,
+        fg_color="#475569",
+        hover_color="#334155",
+        command=self._mostrar_historial
+        )
+
+        self.boton_historial.pack(
+            anchor="w",
+            padx=30,
+            pady=(0, 30)
+        )
 
         self.pantalla_juego = ctk.CTkFrame(
             contenedor,
@@ -299,6 +322,136 @@ class InterfazQuiz(ctk.CTk):
             command=self._cerrar,
         )
         self.boton_cerrar.pack(anchor="e", padx=28, pady=(0, 14))
+
+    def _mostrar_historial(self) -> None:
+        carpeta_proyecto = Path(__file__).resolve().parents[1]
+        ruta_csv = carpeta_proyecto / "partidas.csv"
+
+        try:
+            df_partidas = pd.read_csv(ruta_csv,encoding="utf-8-sig")
+        except Exception as error:
+            self.estado_inicio_var.set(
+                f"No se pudo cargar el historial: {error}"
+            )
+            return
+
+        self.pantalla_inicio.pack_forget()
+        self.pantalla_juego.pack_forget()
+
+        for widget in self.pantalla_historial.winfo_children():
+            widget.destroy()
+
+        self.pantalla_historial.pack(fill="both", expand=True)
+
+        card = ctk.CTkFrame(
+            self.pantalla_historial,
+            width=900,
+            corner_radius=15,
+            fg_color="#111c2f",
+            border_width=1,
+            border_color="#243247"
+        )
+
+        card.pack(
+            padx=50,
+            pady=50,
+            fill="both",
+            expand=False
+        )
+
+        ctk.CTkLabel(
+            card,
+            text="📊 Historial de Partidas",
+            font=ctk.CTkFont(size=28, weight="bold")
+        ).pack(pady=(20, 25))
+
+        if not df_partidas.empty:
+            mejor = df_partidas.iloc[0]
+            ctk.CTkLabel(
+                card,
+                text=f"🏆 Mejor partida: {mejor['Nombre']} ({mejor['Puntaje']} pts)",
+                text_color="#facc15",
+                font=ctk.CTkFont(size=18, weight="bold")
+            ).pack(pady=(0, 20))
+
+        cabecera = ctk.CTkFrame(card, fg_color="#172338")
+        cabecera.pack(fill="x", padx=20)
+        ctk.CTkLabel(cabecera, text="#", width=50).pack(side="left")
+        ctk.CTkLabel(cabecera, text="Jugador", width=250).pack(side="left")
+        ctk.CTkLabel(cabecera, text="Puntaje", width=150).pack(side="left")
+        ctk.CTkLabel(cabecera, text="Aciertos", width=150).pack(side="left")
+
+        if df_partidas.empty:
+            contenido = "No hay partidas guardadas aún."
+        else:
+            contenido = ""
+
+            df_partidas = df_partidas.sort_values(
+                by="Puntaje",
+                ascending=False
+            )
+
+            for posicion, (_, fila) in enumerate(df_partidas.iterrows(), start=1):
+                fila_frame = ctk.CTkFrame(
+                    card,
+                    fg_color="#0f172a"
+                )
+
+                fila_frame.pack(
+                    fill="x",
+                    padx=20,
+                    pady=2
+                )
+
+                ctk.CTkLabel(
+                    fila_frame,
+                    text=str(posicion),
+                    width=50
+                ).pack(side="left")
+
+                ctk.CTkLabel(
+                    fila_frame,
+                    text=fila["Nombre"],
+                    width=250
+                ).pack(side="left")
+
+                ctk.CTkLabel(
+                    fila_frame,
+                    text=f'{fila["Puntaje"]} pts',
+                    width=150,
+                    text_color="#60a5fa"
+                ).pack(side="left")
+
+                ctk.CTkLabel(
+                    fila_frame,
+                    text=f'{fila["Aciertos"]}/10',
+                    width=150,
+                    text_color="#4ade80"
+                ).pack(side="left")
+
+        label_historial = ctk.CTkLabel(
+            self.pantalla_historial,
+            text=contenido,
+            justify="left",
+            anchor="w",
+            wraplength=900
+        )
+
+        label_historial.pack(
+            fill="both",
+            expand=True,
+            padx=20,
+            pady=20
+        )
+
+        ctk.CTkButton(
+            self.pantalla_historial,
+            text="Volver",
+            command=lambda: (
+                self.pantalla_historial.pack_forget(),
+                self.pantalla_inicio.pack(fill="both", expand=True)
+            )
+        ).pack(pady=(0, 20))
 
     def _comenzar(self) -> None:
         if self._cargando:
@@ -725,10 +878,6 @@ class InterfazQuiz(ctk.CTk):
         for boton in self._botones_opciones:
             boton.destroy()
         self._botones_opciones.clear()
-
-    def _mostrar_pantalla_inicio(self) -> None:
-        self.pantalla_juego.pack_forget()
-        self.pantalla_inicio.pack(fill="both", expand=True)
 
     def _cerrar(self) -> None:
         self._cancelacion.set()
