@@ -55,10 +55,10 @@ class Jugador(Participante):
         if tiempo_respuesta is not None:
             if puntos <= 0:
                 raise ValueError("Los puntos maximos deben ser mayores que cero")
-            if tiempo_respuesta < 0:
+            if tiempo_respuesta < 0 :
                 raise ValueError("El tiempo de respuesta no puede ser negativo")
             if tiempo_respuesta >= self.tiempo:
-                return 0
+                return 0  # no suma nada
 
             tiempo_restante = self.tiempo - tiempo_respuesta
             puntos = round(puntos * (tiempo_restante / self.tiempo))
@@ -118,3 +118,4 @@ if __name__ == "__main__":
     jugador.reiniciar_comodines()
     assert jugador.tiene_comodin("50_50")
     print(f"Prueba completada: {jugador.nombre}, {jugador.puntaje} puntos y {jugador.aciertos} acierto(s)")
+    # Prueba completada: Tomas, 10 puntos y 1 acierto(s)
